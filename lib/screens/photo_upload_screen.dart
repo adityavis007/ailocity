@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../services/database_service.dart';
 import '../services/auth_service.dart';
 import '../models/user_profile.dart';
+import '../providers/user_provider.dart';
 
 class PhotoUploadScreen extends StatefulWidget {
   const PhotoUploadScreen({super.key});
@@ -62,6 +63,11 @@ class _PhotoUploadScreenState extends State<PhotoUploadScreen> {
             photoUrl: finalPhotoUrl,
           );
           await dbService.saveUserProfile(updatedProfile);
+          
+          if (mounted) {
+             final userProvider = Provider.of<UserProvider>(context, listen: false);
+             await userProvider.setProfileComplete(true);
+          }
         }
       }
     } catch (e) {

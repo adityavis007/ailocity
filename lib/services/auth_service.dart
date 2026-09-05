@@ -12,6 +12,9 @@ class AuthService {
 
   Future<UserCredential?> signInWithGoogle() async {
     try {
+      // Sign out first to ensure account selection dialog appears consistently
+      await _googleSignIn.signOut();
+      
       final GoogleSignInAccount? googleUser = await _googleSignIn.signIn();
       if (googleUser == null) return null;
 
@@ -24,7 +27,7 @@ class AuthService {
       return await _auth.signInWithCredential(credential);
     } catch (e) {
       debugPrint("Error in Google Sign In: $e");
-      return null;
+      rethrow; // Throw to let the UI handle the error
     }
   }
 
@@ -62,6 +65,15 @@ class AuthService {
       return await _auth.signInWithCredential(credential);
     } catch (e) {
       debugPrint("Error verifying OTP: $e");
+      return null;
+    }
+  }
+
+  Future<UserCredential?> signInAnonymously() async {
+    try {
+      return await _auth.signInAnonymously();
+    } catch (e) {
+      debugPrint("Error in Anonymous Sign In: $e");
       return null;
     }
   }

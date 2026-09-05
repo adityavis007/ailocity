@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/user_profile.dart';
+import '../providers/user_provider.dart';
 import '../services/auth_service.dart';
 import '../services/database_service.dart';
 
@@ -70,7 +71,19 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
           isKycVerified: true,
         );
         await dbService.saveUserProfile(profile);
-        if (widget.isEditing && mounted) Navigator.pop(context);
+        
+        if (mounted) {
+          final userProvider = Provider.of<UserProvider>(context, listen: false);
+          // If photo is already present, mark as complete. 
+          // AuthWrapper will handle the fine-grained redirection if photo is missing.
+          if (profile.photoUrl != null && profile.photoUrl!.isNotEmpty) {
+            await userProvider.setProfileComplete(true);
+          }
+          
+          if (widget.isEditing) {
+            Navigator.pop(context);
+          }
+        }
       }
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Error: $e")));

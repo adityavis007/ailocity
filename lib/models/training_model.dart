@@ -57,16 +57,35 @@ class QuizQuestion {
   }
 }
 
+class TrainingNote {
+  final String title;
+  final String content;
+
+  TrainingNote({required this.title, required this.content});
+
+  Map<String, dynamic> toMap() {
+    return {'title': title, 'content': content};
+  }
+
+  factory TrainingNote.fromMap(Map<String, dynamic> map) {
+    return TrainingNote(
+      title: map['title'] ?? '',
+      content: map['content'] ?? '',
+    );
+  }
+}
+
 class TrainingModuleModel {
   final String id;
   final String brandId;
   final String title;
   final String duration;
   final double progressPercent;
+  final String demoVideoUrl; // Dedicated field for top player
   final List<String> reelVideoUrls;
-  final List<String> notes;
+  final List<TrainingNote> notes;
   final List<QuizQuestion> questions;
-  final String description; // Added for Overview tab
+  final String description;
 
   TrainingModuleModel({
     required this.id,
@@ -74,11 +93,38 @@ class TrainingModuleModel {
     required this.title,
     required this.duration,
     this.progressPercent = 0.0,
+    this.demoVideoUrl = "",
     required this.reelVideoUrls,
     required this.notes,
     required this.questions,
     this.description = "",
   });
+
+  TrainingModuleModel copyWith({
+    String? id,
+    String? brandId,
+    String? title,
+    String? duration,
+    double? progressPercent,
+    String? demoVideoUrl,
+    List<String>? reelVideoUrls,
+    List<TrainingNote>? notes,
+    List<QuizQuestion>? questions,
+    String? description,
+  }) {
+    return TrainingModuleModel(
+      id: id ?? this.id,
+      brandId: brandId ?? this.brandId,
+      title: title ?? this.title,
+      duration: duration ?? this.duration,
+      progressPercent: progressPercent ?? this.progressPercent,
+      demoVideoUrl: demoVideoUrl ?? this.demoVideoUrl,
+      reelVideoUrls: reelVideoUrls ?? this.reelVideoUrls,
+      notes: notes ?? this.notes,
+      questions: questions ?? this.questions,
+      description: description ?? this.description,
+    );
+  }
 
   Map<String, dynamic> toMap() {
     return {
@@ -86,8 +132,9 @@ class TrainingModuleModel {
       'title': title,
       'duration': duration,
       'progressPercent': progressPercent,
+      'demoVideoUrl': demoVideoUrl,
       'reelVideoUrls': reelVideoUrls,
-      'notes': notes,
+      'notes': notes.map((n) => n.toMap()).toList(),
       'questions': questions.map((q) => q.toMap()).toList(),
       'description': description,
     };
@@ -100,8 +147,11 @@ class TrainingModuleModel {
       title: map['title'] ?? '',
       duration: map['duration'] ?? '',
       progressPercent: (map['progressPercent'] as num?)?.toDouble() ?? 0.0,
+      demoVideoUrl: map['demoVideoUrl'] ?? '',
       reelVideoUrls: List<String>.from(map['reelVideoUrls'] ?? []),
-      notes: List<String>.from(map['notes'] ?? []),
+      notes: (map['notes'] as List? ?? [])
+          .map((n) => TrainingNote.fromMap(Map<String, dynamic>.from(n)))
+          .toList(),
       questions: (map['questions'] as List? ?? [])
           .map((q) => QuizQuestion.fromMap(Map<String, dynamic>.from(q)))
           .toList(),

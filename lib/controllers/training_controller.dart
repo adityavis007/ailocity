@@ -7,11 +7,13 @@ class TrainingController with ChangeNotifier {
 
   // Quiz State
   final Map<int, int?> _selectedOptions = {}; // QuestionIndex -> SelectedOptionIndex
+  int _currentQuestionIndex = 0;
   bool _isSubmitting = false;
   double _lastQuizScore = 0.0;
 
   bool get isSubmitting => _isSubmitting;
   double get lastQuizScore => _lastQuizScore;
+  int get currentQuestionIndex => _currentQuestionIndex;
 
   int? getSelectedOption(int questionIndex) => _selectedOptions[questionIndex];
 
@@ -20,8 +22,23 @@ class TrainingController with ChangeNotifier {
     notifyListeners();
   }
 
+  void nextQuestion(int totalQuestions) {
+    if (_currentQuestionIndex < totalQuestions - 1) {
+      _currentQuestionIndex++;
+      notifyListeners();
+    }
+  }
+
+  void previousQuestion() {
+    if (_currentQuestionIndex > 0) {
+      _currentQuestionIndex--;
+      notifyListeners();
+    }
+  }
+
   void resetQuiz() {
     _selectedOptions.clear();
+    _currentQuestionIndex = 0;
     _lastQuizScore = 0.0;
     _isSubmitting = false;
     notifyListeners();

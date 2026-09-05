@@ -1,63 +1,59 @@
 import 'package:flutter/material.dart';
 import '../models/task_model.dart';
 import '../models/enums.dart';
+import '../services/database_service.dart';
 
 class TaskProvider with ChangeNotifier {
-  final List<TaskModel> _tasks = [];
+  final DatabaseService _db = DatabaseService();
+  List<TaskModel> _tasks = [];
 
   List<TaskModel> get tasks => List.unmodifiable(_tasks);
 
-  void setTasks(List<TaskModel> tasks) {
-    _tasks.clear();
-    _tasks.addAll(tasks);
+  void updateTasksFromStream(List<TaskModel> newTasks) {
+    _tasks = newTasks;
     notifyListeners();
   }
 
-  // Task State Machine logic
-  void updateTaskStatus(String taskId, TaskStatus newStatus, {
-    String? agentId, 
+  Future<void> acceptTask(String taskId, String agentId) async {
+    await _db.acceptTask(taskId, agentId);
+  }
+
+  Future<void> completeTask(String taskId) async {
+    await _db.completeTask(taskId);
+  }
+
+  Future<void> updateTaskStatus(String taskId, TaskStatus status, {
     String? selfieUrl,
     double? latitude,
     double? longitude,
     String? intent,
     String? objection,
-  }) {
-    final index = _tasks.indexWhere((task) => task.id == taskId);
-    if (index == -1) return;
+  }) async {
+    await _db.updateTaskStatus(
+      taskId, 
+      status, 
+      selfieUrl: selfieUrl,
+      lat: latitude,
+      lng: longitude,
+      intent: intent,
+      objection: objection,
+    );
+  }
 
-    final currentTask = _tasks[index];
-    
-    // ... validation logic omitted for brevity in replace call, but keeping it ...
-    // Wait, I should replace the whole method body to be safe since I'm adding fields to copyWith.
-    
-    bool isValidTransition = false;
-    switch (currentTask.status) {
-      case TaskStatus.available:
-        if (newStatus == TaskStatus.accepted) isValidTransition = true;
-        break;
-      case TaskStatus.accepted:
-        if (newStatus == TaskStatus.submitted) isValidTransition = true;
-        break;
-      case TaskStatus.submitted:
-        if (newStatus == TaskStatus.approved || newStatus == TaskStatus.rejected) isValidTransition = true;
-        break;
-      case TaskStatus.approved:
-      case TaskStatus.rejected:
-        isValidTransition = false;
-        break;
-    }
+  Future<void> skipTask(String taskId) async {
+    await _db.skipTask(taskId);
+  }
 
-    if (isValidTransition) {
-      _tasks[index] = currentTask.copyWith(
-        status: newStatus,
-        assignedAgentId: agentId ?? currentTask.assignedAgentId,
-        selfieUrl: selfieUrl ?? currentTask.selfieUrl,
-        latitude: latitude ?? currentTask.latitude,
-        longitude: longitude ?? currentTask.longitude,
-        customerIntent: intent ?? currentTask.customerIntent,
-        objections: objection ?? currentTask.objections,
-      );
-      notifyListeners();
-    }
+  // Admin Methods
+  Future<void> addNewTask(TaskModel task) async {
+    await _db.addTask(task);
+  }
+
+  Future<void> updateExistingTask(TaskModel task) async {
+    await _db.updateTask(task);
+  }
+
+  Future<void> removeTask(String taskId) async {
+    await _db.deleteTask(taskId);
   }
 }

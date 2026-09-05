@@ -7,6 +7,8 @@ import '../services/auth_service.dart';
 import 'profile_screen.dart';
 import 'training_screen.dart';
 
+import 'notifications_screen.dart';
+
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
@@ -41,7 +43,7 @@ class HomeScreen extends StatelessWidget {
               // Stats
               _buildStatsRow(isManager),
               
-              const SizedBox(height: 32),
+              const SizedBox(height: 16),
               
               Text(
                 "Recent Activity",
@@ -112,7 +114,7 @@ class HomeScreen extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: const Color(0xFFFFF7ED),
                         borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: const Color(0xFFF97316).withOpacity(0.2)),
+                        border: Border.all(color: const Color(0xFFF97316).withValues(alpha: 0.2)),
                       ),
                       child: Text(
                         role,
@@ -126,24 +128,42 @@ class HomeScreen extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 10),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            boxShadow: [
-              BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 10, offset: const Offset(0, 4)),
-            ],
-            border: Border.all(color: Colors.grey.shade50),
+        IconButton(
+          onPressed: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (context) => const NotificationsScreen()),
+            );
+          },
+          icon: Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 10, offset: const Offset(0, 4)),
+              ],
+              border: Border.all(color: Colors.grey.shade100),
+            ),
+            child: Stack(
+              children: [
+                const Icon(Icons.notifications_outlined, color: Color(0xFF0F172A), size: 24),
+                Positioned(
+                  right: 2,
+                  top: 2,
+                  child: Container(
+                    width: 8,
+                    height: 8,
+                    decoration: const BoxDecoration(
+                      color: Colors.orange,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              const Text("Wallet", style: TextStyle(color: Colors.black38, fontSize: 9, fontWeight: FontWeight.w600)),
-              Text("₹${balance.toStringAsFixed(0)}", style: const TextStyle(color: Color(0xFF0F172A), fontSize: 16, fontWeight: FontWeight.bold)),
-            ],
-          ),
-        )
+        ),
       ],
     );
   }
@@ -151,14 +171,14 @@ class HomeScreen extends StatelessWidget {
   Widget _buildTrainingAlert(BuildContext context, Size size) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
           colors: [Color(0xFFF97316), Color(0xFFFB923C)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(18),
         boxShadow: [
           BoxShadow(color: const Color(0xFFF97316).withOpacity(0.25), blurRadius: 15, offset: const Offset(0, 8)),
         ],
@@ -178,7 +198,7 @@ class HomeScreen extends StatelessWidget {
             "Complete pending training modules to start earning high-value tasks.",
             style: TextStyle(color: Colors.white, fontSize: 13, height: 1.4),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 15),
           ElevatedButton(
             onPressed: () {
               Navigator.push(context, MaterialPageRoute(builder: (context) => const TrainingScreen()));
@@ -216,7 +236,7 @@ class HomeScreen extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 10),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: BorderRadius.circular(16),
           boxShadow: [
             BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 10, offset: const Offset(0, 4)),
           ],
@@ -242,10 +262,10 @@ class HomeScreen extends StatelessWidget {
   Widget _buildActivityPlaceholder() {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(40),
+      padding: const EdgeInsets.all(30),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(color: Colors.grey.shade100),
       ),
       child: const Column(

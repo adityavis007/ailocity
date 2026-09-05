@@ -13,6 +13,9 @@ class UserProfile {
   final bool isKycVerified;
   final String? dob;
   final String? place;
+  final double walletBalance;
+  final double totalEarned;
+  final double pendingCredits;
 
   UserProfile({
     required this.uid,
@@ -29,6 +32,9 @@ class UserProfile {
     this.isKycVerified = false,
     this.dob,
     this.place,
+    this.walletBalance = 0.0,
+    this.totalEarned = 0.0,
+    this.pendingCredits = 0.0,
   });
 
   Map<String, dynamic> toMap() {
@@ -47,6 +53,9 @@ class UserProfile {
       'isKycVerified': isKycVerified,
       'dob': dob,
       'place': place,
+      'walletBalance': walletBalance,
+      'totalEarned': totalEarned,
+      'pendingCredits': pendingCredits,
     };
   }
 
@@ -66,6 +75,9 @@ class UserProfile {
       isKycVerified: map['isKycVerified'] ?? false,
       dob: map['dob'],
       place: map['place'],
+      walletBalance: (map['walletBalance'] as num?)?.toDouble() ?? 0.0,
+      totalEarned: (map['totalEarned'] as num?)?.toDouble() ?? 0.0,
+      pendingCredits: (map['pendingCredits'] as num?)?.toDouble() ?? 0.0,
     );
   }
 }

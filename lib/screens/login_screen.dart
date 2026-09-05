@@ -73,6 +73,13 @@ class _LoginScreenState extends State<LoginScreen> {
                       'assets/images/logo.png',
                       height: 120,
                       width: 120,
+                      errorBuilder: (context, error, stackTrace) {
+                        return const Icon(
+                          Icons.rocket_launch,
+                          size: 60,
+                          color: Color(0xFFF97316),
+                        );
+                      },
                     ),
                   ),
                   const SizedBox(height: 48),

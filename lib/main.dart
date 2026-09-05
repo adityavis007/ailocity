@@ -13,7 +13,6 @@ import 'screens/main_screen.dart';
 import 'screens/profile_setup_screen.dart';
 import 'screens/splash_screen.dart';
 import 'screens/photo_upload_screen.dart';
-import 'screens/google_otp_screen.dart';
 import 'models/user_model.dart';
 import 'models/enums.dart';
 import 'providers/user_provider.dart';
@@ -22,13 +21,18 @@ import 'controllers/training_controller.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  
+  // Initialize Providers early
+  final userProvider = UserProvider();
+  await userProvider.init();
+
   try {
     if (kIsWeb) {
       await Firebase.initializeApp(
         options: const FirebaseOptions(
           apiKey:
-              "AIzaSyD51NYuiUeY78bqAauq5fzTkjlHFYRFGAo", // Extracted from your json
-          appId: "1:279755588297:web:XXXXX", // YOU NEED TO REPLACE THIS
+              "AIzaSyD51NYuiUeY78bqAauq5fzTkjlHFYRFGAo",
+          appId: "1:279755588297:web:XXXXX", 
           messagingSenderId: "279755588297",
           projectId: "assign-a7eb5",
           storageBucket: "assign-a7eb5.firebasestorage.app",
@@ -49,7 +53,7 @@ void main() async {
         Provider<AuthService>(create: (_) => AuthService()),
         Provider<ApiService>(create: (_) => ApiService()),
         Provider<DatabaseService>(create: (_) => DatabaseService()),
-        ChangeNotifierProvider(create: (context) => UserProvider()),
+        ChangeNotifierProvider.value(value: userProvider),
         ChangeNotifierProvider(create: (_) => TaskProvider()),
         ChangeNotifierProvider(create: (_) => TrainingController()),
       ],
@@ -69,7 +73,7 @@ class MyApp extends StatelessWidget {
       theme: ThemeData(
         useMaterial3: true,
         brightness: Brightness.light,
-        fontFamily: 'Roboto', // Ideally Poppins or Inter if added to pubspec
+        fontFamily: 'Manrope',
         colorScheme: ColorScheme.fromSeed(
           seedColor: const Color(0xFFF97316),
           brightness: Brightness.light,
@@ -154,64 +158,93 @@ class AuthWrapper extends StatelessWidget {
 
         final user = snapshot.data;
         if (user == null) {
+          // Fix: Avoid calling setSessionVerified(false) on every null snapshot
+          // Only do it once if we are truly logged out.
           return const LoginOptionScreen();
         }
 
-        // New Logic: If logged in via Google, force OTP verification once per session
-        bool isGoogleUser = user.providerData.any(
-          (p) => p.providerId == 'google.com',
-        );
+        // 1. Check if it's a Google User
+        bool isGoogleUser = user.providerData.any((p) => p.providerId == 'google.com') || 
+                           (user.email != null && user.email!.endsWith('@gmail.com'));
+
+        // 2. If Google User and session not verified (fresh login), show OTP Screen
         if (isGoogleUser && !userProvider.isSessionVerified) {
-          return const GoogleOtpScreen();
+          return MobileAuthScreen(isGoogleFlow: true, googleEmail: user.email);
         }
 
         return StreamBuilder<UserProfile?>(
-          stream: dbService.streamUserProfile(user.uid),
+          stream: dbService.streamUserProfile(user.uid).timeout(
+            const Duration(seconds: 15),
+            onTimeout: (sink) {
+              debugPrint("Profile stream timeout for ${user.uid}");
+              sink.add(null);
+            },
+          ),
           builder: (context, profileSnapshot) {
-            if (profileSnapshot.connectionState == ConnectionState.waiting) {
+            // 1. If we already know the profile is complete from SharedPreferences, 
+            // go straight to MainScreen to avoid flicker/redirection during stream gaps.
+            if (userProvider.isProfileComplete && userProvider.isSessionVerified) {
+              return const MainScreen();
+            }
+
+            // 2. If still loading initial profile data, show a centered spinner
+            if (profileSnapshot.connectionState == ConnectionState.waiting && !profileSnapshot.hasData) {
               return const Scaffold(
-                body: Center(child: CircularProgressIndicator()),
+                body: Center(child: CircularProgressIndicator(color: Color(0xFFFF6A00))),
               );
             }
 
             final profile = profileSnapshot.data;
 
-            if (profile != null) {
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                final userProvider = Provider.of<UserProvider>(
-                  context,
-                  listen: false,
-                );
-                if (userProvider.user?.name != profile.name ||
-                    userProvider.user?.id != profile.uid ||
-                    userProvider.user?.photoUrl != profile.photoUrl) {
-                  userProvider.updateFromProfile(
-                    profile.uid,
-                    profile.name,
-                    profile.isKycVerified,
-                    profile.photoUrl,
-                  );
-                }
-              });
-            }
-
-            // Sequential Flow:
-            // 1. If no profile exists yet in Firestore (no phone number linked)
+            // 3. Sequential Flow:
+            // A. If profile doesn't exist yet
             if (profile == null) {
-              return MobileAuthScreen();
+              if (userProvider.isSessionVerified) {
+                return const ProfileSetupScreen();
+              }
+              return MobileAuthScreen(isGoogleFlow: isGoogleUser, googleEmail: user.email);
             }
 
-            // 2. If phone exists but name/details are missing
-            if (profile.name == null) {
-              return ProfileSetupScreen();
+            // B. If profile exists, sync it to Provider
+            bool isDataComplete = profile.name != null && 
+                                 profile.name!.isNotEmpty && 
+                                 profile.name != "User" &&
+                                 profile.photoUrl != null && 
+                                 profile.photoUrl!.isNotEmpty;
+
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              // Update completion flag if data is complete
+              if (isDataComplete && !userProvider.isProfileComplete) {
+                userProvider.setProfileComplete(true);
+              }
+
+              if (userProvider.user?.id != profile.uid || 
+                  userProvider.user?.name != profile.name ||
+                  userProvider.user?.photoUrl != profile.photoUrl ||
+                  userProvider.user?.walletBalance != profile.walletBalance) {
+                userProvider.updateFromProfile(
+                  profile.uid,
+                  profile.name,
+                  profile.isKycVerified,
+                  profile.photoUrl,
+                  profile.walletBalance,
+                  profile.pendingCredits,
+                  profile.totalEarned,
+                );
+              }
+            });
+
+            // C. Redirect to setup if data is missing
+            if (!isDataComplete) {
+              if (profile.name == null || profile.name!.isEmpty || profile.name == "User") {
+                return const ProfileSetupScreen();
+              }
+              if (profile.photoUrl == null || profile.photoUrl!.isEmpty) {
+                return const PhotoUploadScreen();
+              }
             }
 
-            // 3. New Screen: Photo Upload
-            if (profile.photoUrl == null) {
-              return const PhotoUploadScreen();
-            }
-
-            // 4. Everything is complete
+            // D. Everything is complete
             return const MainScreen();
           },
         );

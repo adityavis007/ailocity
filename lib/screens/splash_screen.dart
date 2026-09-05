@@ -60,6 +60,13 @@ class _SplashScreenState extends State<SplashScreen> {
                     'assets/images/logo.png',
                     height: 240,
                     width: 240,
+                    errorBuilder: (context, error, stackTrace) {
+                      return const Icon(
+                        Icons.rocket_launch,
+                        size: 100,
+                        color: Color(0xFFF97316),
+                      );
+                    },
                   ),
                   const SizedBox(height: 40),
                   

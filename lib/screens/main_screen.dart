@@ -62,7 +62,7 @@ class _MainScreenState extends State<MainScreen> {
     return const [
       BottomNavigationBarItem(icon: Icon(Icons.home_outlined, size: 22), activeIcon: Icon(Icons.home_filled, size: 22), label: 'Home'),
       BottomNavigationBarItem(icon: Icon(Icons.campaign_outlined, size: 22), activeIcon: Icon(Icons.campaign, size: 22), label: 'Campaign'),
-      BottomNavigationBarItem(icon: Icon(Icons.assignment_outlined, size: 22), activeIcon: Icon(Icons.assignment, size: 22), label: 'Visits'),
+      BottomNavigationBarItem(icon: Icon(Icons.assignment_outlined, size: 22), activeIcon: Icon(Icons.assignment, size: 22), label: 'Visit'),
       BottomNavigationBarItem(icon: Icon(Icons.school_outlined, size: 22), activeIcon: Icon(Icons.school, size: 22), label: 'Training'),
       BottomNavigationBarItem(icon: Icon(Icons.account_balance_wallet_outlined, size: 22), activeIcon: Icon(Icons.account_balance_wallet, size: 22), label: 'Earning'),
     ];

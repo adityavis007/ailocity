@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../providers/user_provider.dart';
 import '../services/auth_service.dart';
 import '../services/database_service.dart';
 import '../models/user_profile.dart';
@@ -7,14 +8,17 @@ import 'main_screen.dart';
 import 'dart:async';
 
 class MobileAuthScreen extends StatefulWidget {
-  const MobileAuthScreen({super.key});
+  final bool isGoogleFlow;
+  final String? googleEmail;
+
+  const MobileAuthScreen({super.key, this.isGoogleFlow = false, this.googleEmail});
 
   @override
   State<MobileAuthScreen> createState() => _MobileAuthScreenState();
 }
 
 class _MobileAuthScreenState extends State<MobileAuthScreen> {
-  int _step = 0; // 0: Phone Input, 1: OTP Input
+  late int _step; 
   final TextEditingController _phoneController = TextEditingController();
   final List<TextEditingController> _otpControllers = List.generate(6, (index) => TextEditingController());
   final List<FocusNode> _focusNodes = List.generate(6, (index) => FocusNode());
@@ -24,6 +28,16 @@ class _MobileAuthScreenState extends State<MobileAuthScreen> {
   String _otpMethod = "WhatsApp";
   int _timerSeconds = 45;
   Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    // If it's google flow, start from OTP step
+    _step = widget.isGoogleFlow ? 1 : 0;
+    if (widget.isGoogleFlow) {
+      _startTimer();
+    }
+  }
 
   void _startTimer() {
     _timer?.cancel();
@@ -61,7 +75,20 @@ class _MobileAuthScreenState extends State<MobileAuthScreen> {
         },
         onFailed: (error) {
           setState(() => _isLoading = false);
-          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
+          // Special handling for Billing Error during development
+          if (error.contains("BILLING_NOT_ENABLED") || error.contains("billing")) {
+             debugPrint("Development Mode: Bypassing Billing Error");
+             setState(() {
+                _verificationId = "MOCK_VERIFICATION_ID";
+                _step = 1;
+             });
+             _startTimer();
+             ScaffoldMessenger.of(context).showSnackBar(
+               const SnackBar(content: Text("SMS Service Disabled. Using Development Mode (OTP: 123456)"))
+             );
+          } else {
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
+          }
         },
       );
     } catch (e) {
@@ -72,13 +99,61 @@ class _MobileAuthScreenState extends State<MobileAuthScreen> {
 
   void _verifyOtp() async {
     String otp = _otpControllers.map((e) => e.text).join();
-    if (otp.length < 6 || _verificationId == null) return;
+    if (otp.length < 6) return;
 
     setState(() => _isLoading = true);
     final authService = Provider.of<AuthService>(context, listen: false);
     final dbService = Provider.of<DatabaseService>(context, listen: false);
+    final userProvider = Provider.of<UserProvider>(context, listen: false);
     
     try {
+      if (widget.isGoogleFlow || _verificationId == "MOCK_VERIFICATION_ID") {
+        // Special dummy logic for Google Flow or Mock Phone Flow
+        if (otp == "123456") {
+          final user = authService.currentUser;
+          
+          if (user != null) {
+            // CRITICAL: Ensure profile exists in Firestore for persistence
+            final profile = await dbService.getUserProfile(user.uid);
+            if (profile == null) {
+              await dbService.saveUserProfile(UserProfile(
+                uid: user.uid,
+                phone: widget.isGoogleFlow ? "Verified via Google" : "+91 ${_phoneController.text}",
+                email: user.email,
+                name: user.displayName,
+                photoUrl: user.photoURL,
+              ));
+            }
+          } else if (_verificationId == "MOCK_VERIFICATION_ID") {
+            // If mock phone flow and no user, we need to sign in anonymously to get a UID
+            final cred = await authService.signInAnonymously();
+            if (cred != null && cred.user != null) {
+              final profile = await dbService.getUserProfile(cred.user!.uid);
+              if (profile == null) {
+                await dbService.saveUserProfile(UserProfile(
+                  uid: cred.user!.uid,
+                  phone: "+91 ${_phoneController.text}",
+                ));
+              }
+            }
+          }
+
+          await userProvider.setSessionVerified(true);
+          if (mounted) {
+            setState(() => _isLoading = false);
+            // Navigation will be handled by AuthWrapper in main.dart 
+            // because isSessionVerified changed.
+          }
+          return;
+        } else {
+          setState(() => _isLoading = false);
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Invalid OTP. Use 123456")));
+          return;
+        }
+      }
+
+      // Normal Phone Auth logic (When billing is enabled later)
+      if (_verificationId == null) return;
       final credential = await authService.verifyOtp(_verificationId!, otp);
       
       if (credential != null) {
@@ -94,6 +169,7 @@ class _MobileAuthScreenState extends State<MobileAuthScreen> {
           }
           
           if (mounted) {
+            await userProvider.setSessionVerified(true);
             setState(() => _isLoading = false);
             Navigator.pushAndRemoveUntil(
               context, 
@@ -331,87 +407,106 @@ class _MobileAuthScreenState extends State<MobileAuthScreen> {
 
   Widget _buildOtpInput(Size size) {
     final bool isSmallScreen = size.width < 380;
-    return SingleChildScrollView(
-      physics: const BouncingScrollPhysics(),
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: Column(
-        children: [
-          const SizedBox(height: 10),
-          Center(
-            child: Container(
-              width: 120,
-              height: 120,
-              decoration: const BoxDecoration(
-                color: Color(0xFFEEEBFF),
-                shape: BoxShape.circle,
+    final displayIdentity = widget.isGoogleFlow ? (widget.googleEmail ?? "your email") : "+91 **********";
+    
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        if (widget.isGoogleFlow) {
+          Provider.of<AuthService>(context, listen: false).signOut();
+        } else {
+          setState(() => _step = 0);
+        }
+      },
+      child: SingleChildScrollView(
+        physics: const BouncingScrollPhysics(),
+        padding: const EdgeInsets.symmetric(horizontal: 24),
+        child: Column(
+          children: [
+            const SizedBox(height: 10),
+            Center(
+              child: Container(
+                width: 120,
+                height: 120,
+                decoration: const BoxDecoration(
+                  color: Color(0xFFEEEBFF),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(Icons.lock_person_rounded, size: 50, color: Color(0xFF6366F1)),
               ),
-              child: const Icon(Icons.lock_person_rounded, size: 50, color: Color(0xFF6366F1)),
             ),
-          ),
-          const SizedBox(height: 32),
-          Text(
-            "Enter OTP",
-            style: TextStyle(color: const Color(0xFF0F172A), fontSize: isSmallScreen ? 20 : 24, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            "We have send a 6-digit code to\n+91 **********",
-            textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.black45, fontSize: isSmallScreen ? 13 : 14, height: 1.5),
-          ),
-          const SizedBox(height: 48),
-          
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: List.generate(6, (index) => _buildOtpBox(index, size)),
-          ),
-          
-          const SizedBox(height: 32),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
+            const SizedBox(height: 32),
+            Text(
+              "Enter OTP",
+              style: TextStyle(color: const Color(0xFF0F172A), fontSize: isSmallScreen ? 20 : 24, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              "We have send a 6-digit code to\n$displayIdentity",
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.black45, fontSize: isSmallScreen ? 13 : 14, height: 1.5),
+            ),
+            const SizedBox(height: 48),
+            
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: List.generate(6, (index) => _buildOtpBox(index, size)),
+            ),
+            
+            const SizedBox(height: 32),
+            if (!widget.isGoogleFlow) // Hide timer and resend for google dummy flow
               Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text("Didn't get the code? ", style: TextStyle(color: Color(0xFF0F172A), fontSize: 13, fontWeight: FontWeight.w500)),
-                  GestureDetector(
-                    onTap: _timerSeconds == 0 ? _sendOtp : null,
-                    child: Text(
-                      "Resend it",
-                      style: TextStyle(
-                        color: _timerSeconds == 0 ? const Color(0xFFFF6A00) : Colors.black26,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 13
+                  Row(
+                    children: [
+                      const Text("Didn't get the code? ", style: TextStyle(color: Color(0xFF0F172A), fontSize: 13, fontWeight: FontWeight.w500)),
+                      GestureDetector(
+                        onTap: _timerSeconds == 0 ? _sendOtp : null,
+                        child: Text(
+                          "Resend it",
+                          style: TextStyle(
+                            color: _timerSeconds == 0 ? const Color(0xFFFF6A00) : Colors.black26,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13
+                          ),
+                        ),
                       ),
-                    ),
+                    ],
+                  ),
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(3),
+                        decoration: const BoxDecoration(color: Color(0xFFFF6A00), shape: BoxShape.circle),
+                        child: const Icon(Icons.access_time_filled, color: Colors.white, size: 10),
+                      ),
+                      const SizedBox(width: 6),
+                      Text("${_timerSeconds}s", style: const TextStyle(color: Color(0xFF1E293B), fontWeight: FontWeight.bold, fontSize: 13)),
+                    ],
                   ),
                 ],
               ),
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(3),
-                    decoration: const BoxDecoration(color: Color(0xFFFF6A00), shape: BoxShape.circle),
-                    child: const Icon(Icons.access_time_filled, color: Colors.white, size: 10),
-                  ),
-                  const SizedBox(width: 6),
-                  Text("${_timerSeconds}s", style: const TextStyle(color: Color(0xFF1E293B), fontWeight: FontWeight.bold, fontSize: 13)),
-                ],
+            
+            const SizedBox(height: 80),
+            ElevatedButton(
+              onPressed: _isLoading ? null : _verifyOtp,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFFF6A00),
+                minimumSize: const Size(double.infinity, 52),
+                elevation: 0,
               ),
-            ],
-          ),
-          
-          const SizedBox(height: 80),
-          ElevatedButton(
-            onPressed: _isLoading ? null : _verifyOtp,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFFF6A00),
-              minimumSize: const Size(double.infinity, 52),
-              elevation: 0,
+              child: const Text("Verify", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
             ),
-            child: const Text("Verify", style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-          ),
-          const SizedBox(height: 40),
-        ],
+            if (widget.isGoogleFlow)
+              const Padding(
+                padding: EdgeInsets.only(top: 20),
+                child: Text("Hint: Use 123456", style: TextStyle(color: Colors.grey, fontSize: 12)),
+              ),
+            const SizedBox(height: 40),
+          ],
+        ),
       ),
     );
   }

@@ -16,22 +16,27 @@ class _TrainingScreenState extends State<TrainingScreen> {
   Widget build(BuildContext context) {
     final dbService = Provider.of<DatabaseService>(context);
 
+
+
     return Scaffold(
-      backgroundColor: const Color(0xFFFAFAFA),
+      backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
         title: const Text(
-          "Training Academy",
-          style: TextStyle(color: Color(0xFF1A1A1A), fontWeight: FontWeight.bold, fontSize: 18),
+          "Training",
+          style: TextStyle(fontSize:18,color: Color(0xFF0F172A), fontWeight: FontWeight.bold,fontFamily: "Manrope"),
         ),
         backgroundColor: Colors.white,
-        elevation: 0.5,
-        centerTitle: true,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        automaticallyImplyLeading: false,
+        centerTitle: false,
       ),
+
       body: StreamBuilder<List<BrandModel>>(
         stream: dbService.streamBrands(),
         builder: (context, brandSnapshot) {
           if (brandSnapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator(color: Color(0xFFFF6B00)));
+            return const Center(child: CircularProgressIndicator(color: Color(0xFFFF6A00)));
           }
           final brands = brandSnapshot.data ?? [];
           
@@ -45,14 +50,14 @@ class _TrainingScreenState extends State<TrainingScreen> {
               final allModules = moduleSnapshot.data ?? [];
               
               return ListView.builder(
-                padding: const EdgeInsets.symmetric(vertical: 12),
+                padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
                 physics: const BouncingScrollPhysics(),
                 itemCount: brands.length,
                 itemBuilder: (context, index) {
                   final brand = brands[index];
                   final moduleCount = allModules.where((m) => m.brandId == brand.id).length;
                   
-                  return _buildBrandCard(context, brand, moduleCount);
+                  return _buildBrandCard(context, brand, moduleCount, index);
                 },
               );
             },
@@ -62,20 +67,13 @@ class _TrainingScreenState extends State<TrainingScreen> {
     );
   }
 
-  Widget _buildBrandCard(BuildContext context, BrandModel brand, int moduleCount) {
+  Widget _buildBrandCard(BuildContext context, BrandModel brand, int moduleCount,int index) {
     return Container(
-      margin: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
+      margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.grey.shade200),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        color: _getModuleBgColor(index),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: Colors.orange.withValues(alpha: 0.05)),
       ),
       child: Material(
         color: Colors.transparent,
@@ -87,87 +85,90 @@ class _TrainingScreenState extends State<TrainingScreen> {
                 builder: (context) => BrandModulesScreen(
                   brandId: brand.id,
                   brandName: brand.name,
+                  brandLogoUrl: brand.logoUrl,
                 ),
               ),
             );
           },
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(18),
           child: Padding(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(8),
             child: Row(
               children: [
-                // Left: Brand Thumbnail
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: Container(
-                    width: 95,
-                    height: 95,
+                // Brand Logo
+                Container(
+                  width: 80,
+                  height: 80,
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
                     color: Colors.white,
-                    child: Image.network(
-                      brand.logoUrl,
-                      fit: BoxFit.contain,
-                      errorBuilder: (c, e, s) => Icon(Icons.business, color: Colors.grey[300], size: 40),
-                    ),
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: [
+                      BoxShadow(color: Colors.black.withValues(alpha: 0.02), blurRadius: 10)
+                    ],
+                  ),
+                  child: Image.network(
+                    brand.logoUrl,
+                    fit: BoxFit.contain,
+                    errorBuilder: (c, e, s) => const Icon(Icons.business, color: Colors.orange, size: 30),
                   ),
                 ),
                 const SizedBox(width: 16),
                 
-                // Middle: Brand Details
+                // Details
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        brand.name.toUpperCase(),
+                        brand.name,
                         style: const TextStyle(
-                          fontSize: 16,
+                          fontSize: 18,
                           fontWeight: FontWeight.bold,
-                          color: Color(0xFF1A1A1A),
+                          color: Color(0xFF1E293B),
                         ),
                       ),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 4),
                       Text(
-                        brand.category.isNotEmpty ? brand.category : "Training Resources",
-                        maxLines: 2,
+                        brand.category.isNotEmpty ? brand.category : "Master your skills...",
+                        maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: Colors.grey[600],
-                        ),
+                        style: const TextStyle(fontSize: 13, color: Colors.black45),
                       ),
                       const SizedBox(height: 12),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFFF0E6),
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: const Color(0xFFFFD0B3)),
-                        ),
-                        child: Text(
-                          "$moduleCount Modules",
-                          style: const TextStyle(
-                            color: Color(0xFFFF6B00),
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: _getModuleColor(index),
+                              borderRadius: BorderRadius.circular(100),
+                            ),
+                            child: Text(
+                              "${moduleCount.toString().padLeft(2, '0')} Trainings",
+                              style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
+                            ),
                           ),
-                        ),
+                          const SizedBox(width: 12),
+                          Container(
+                            padding: const EdgeInsets.all(2),
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(color: const Color(0xFFFF6A00).withValues(alpha: 0.3)),
+                            ),
+                            child: Container(
+                              padding: const EdgeInsets.all(4),
+                              decoration: const BoxDecoration(
+                                color: Color(0xFFFF6A00),
+                                shape: BoxShape.circle,
+                                boxShadow: [BoxShadow(color: Color(0x4DFF6A00), blurRadius: 8, offset: Offset(0, 4))],
+                              ),
+                              child: const Icon(Icons.arrow_forward_outlined, color: Colors.white, size: 16),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
-                  ),
-                ),
-                
-                // Right: Action Button
-                Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(color: const Color(0xFFFF6B00), width: 1.5),
-                  ),
-                  child: const Icon(
-                    Icons.arrow_forward_rounded,
-                    color: Color(0xFFFF6B00),
-                    size: 18,
                   ),
                 ),
               ],
@@ -192,5 +193,14 @@ class _TrainingScreenState extends State<TrainingScreen> {
         ],
       ),
     );
+  }
+
+  Color _getModuleColor(int i) {
+    List<Color> colors = [Colors.blue, Colors.orange, Colors.green, Colors.purple];
+    return colors[i % colors.length];
+  }
+
+  Color _getModuleBgColor(int i) {
+    return _getModuleColor(i).withValues(alpha: 0.08);
   }
 }

@@ -252,7 +252,7 @@ class _ModuleDetailScreenState extends State<ModuleDetailScreen> with SingleTick
                   children: [
                     const Icon(Icons.stars_rounded, color: Color(0xFFFF6A00), size: 24),
                     const SizedBox(width: 16),
-                    Expanded(child: Text(notes[index], style: const TextStyle(color: Colors.white, fontSize: 15, height: 1.5))),
+                    Expanded(child: Text(notes[index] as String, style: const TextStyle(color: Colors.white, fontSize: 15, height: 1.5))),
                   ],
                 ),
               );

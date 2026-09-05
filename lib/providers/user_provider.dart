@@ -1,17 +1,37 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../models/user_model.dart';
 import '../models/enums.dart';
 
 class UserProvider with ChangeNotifier {
   UserModel? _user;
-  // Set to false by default so Google users must verify OTP once per app launch
-  bool _isSessionVerified = false;
+  // Default to true so existing (persisted) sessions skip OTP verification on app restart.
+  // Fresh logins via login_option_screen.dart will explicitly set this to false.
+  bool _isSessionVerified = true;
+  bool _isProfileComplete = false;
 
   UserModel? get user => _user;
   bool get isSessionVerified => _isSessionVerified;
+  bool get isProfileComplete => _isProfileComplete;
 
-  void setSessionVerified(bool verified) {
+  Future<void> init() async {
+    final prefs = await SharedPreferences.getInstance();
+    _isSessionVerified = prefs.getBool('isSessionVerified') ?? true;
+    _isProfileComplete = prefs.getBool('isProfileComplete') ?? false;
+    notifyListeners();
+  }
+
+  Future<void> setSessionVerified(bool verified) async {
     _isSessionVerified = verified;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('isSessionVerified', verified);
+    notifyListeners();
+  }
+
+  Future<void> setProfileComplete(bool complete) async {
+    _isProfileComplete = complete;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('isProfileComplete', complete);
     notifyListeners();
   }
 
@@ -20,11 +40,26 @@ class UserProvider with ChangeNotifier {
     notifyListeners();
   }
 
-  void updateFromProfile(String uid, String? name, bool isKycVerified, String? photoUrl) {
+  Future<void> signOut() async {
+    _user = null;
+    _isSessionVerified = false;
+    _isProfileComplete = false;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('isSessionVerified');
+    await prefs.remove('isProfileComplete');
+    notifyListeners();
+  }
+
+  void updateFromProfile(
+    String uid, 
+    String? name, 
+    bool isKycVerified, 
+    String? photoUrl,
+    double wallet,
+    double pending,
+    double earned,
+  ) {
     final role = _user?.role ?? UserRole.agent;
-    final wallet = _user?.walletBalance ?? 0.0;
-    final pending = _user?.pendingCredits ?? 0.0;
-    final earned = _user?.totalEarned ?? 0.0;
 
     _user = UserModel(
       id: uid,

@@ -21,23 +21,38 @@ class _SignupOptionScreenState extends State<SignupOptionScreen> {
     final apiService = Provider.of<ApiService>(context, listen: false);
     final userProvider = Provider.of<UserProvider>(context, listen: false);
     
-    // Explicitly set verification to false for fresh signup
-    userProvider.setSessionVerified(false);
-    
-    final userCredential = await authService.signInWithGoogle();
-    
-    if (userCredential != null && userCredential.user != null) {
-      final idToken = await authService.getIdToken();
-      if (idToken != null) {
-        await apiService.googleLogin(
-          idToken: idToken,
-          email: userCredential.user!.email ?? "",
-          name: userCredential.user!.displayName ?? "User Name",
-          photoUrl: userCredential.user!.photoURL,
-        );
+    try {
+      // Explicitly set verification to false for fresh signup
+      await userProvider.setSessionVerified(false);
+      
+      final userCredential = await authService.signInWithGoogle();
+      
+      if (userCredential != null && userCredential.user != null) {
+        final idToken = await authService.getIdToken();
+        if (idToken != null) {
+          await apiService.googleLogin(
+            idToken: idToken,
+            email: userCredential.user!.email ?? "",
+            name: userCredential.user!.displayName ?? "User Name",
+            photoUrl: userCredential.user!.photoURL,
+          );
+        }
+      } else {
+        // Reset verification if cancelled
+        await userProvider.setSessionVerified(true);
       }
+    } catch (e) {
+      debugPrint("Signup Error: $e");
+      if (mounted) {
+        await userProvider.setSessionVerified(true);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text("Signup Failed: ${e.toString()}"),
+          backgroundColor: Colors.redAccent,
+        ));
+      }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
-    if (mounted) setState(() => _isLoading = false);
   }
 
   @override
@@ -69,6 +84,13 @@ class _SignupOptionScreenState extends State<SignupOptionScreen> {
                   child: Image.asset(
                     'assets/images/logo.png',
                     height: 120,
+                    errorBuilder: (context, error, stackTrace) {
+                      return const Icon(
+                        Icons.rocket_launch,
+                        size: 60,
+                        color: Color(0xFFFF6A00),
+                      );
+                    },
                   ),
                 ),
                 const SizedBox(height: 48),
