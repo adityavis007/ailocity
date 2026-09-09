@@ -1,4 +1,4 @@
-# AIlocal
+# AIlocity
 
 A new Flutter project.
 
